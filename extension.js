@@ -26,6 +26,12 @@ function listOpenedProjects() {
 	return [...new Map(projects.map((project) => [project.folder.toLowerCase(), project])).values()];
 }
 
+// 목록에 영향을 주는 파일인지 본다. 프로젝트 폴더를 통째로 옮기거나 지우면 안에 든 파일의 신호는 오지 않으므로, 연 폴더 바로 아래의 것도 본다.
+function isProjectPath({ fsPath }) {
+	return /[\\/]process\.json$|\.awx$/i.test(fsPath)
+		|| (vscode.workspace.workspaceFolders ?? []).some((folder) => path.relative(folder.uri.fsPath, fsPath) === path.basename(fsPath));
+}
+
 function createProjectRows() {
 	const projects = listOpenedProjects();
 	return projects.map((project) => createProjectRow(project, projects.length === 1));
@@ -100,7 +106,7 @@ function readCode(uri) {
 	try {
 		const { file, id } = JSON.parse(uri.query);
 		const event = findEvent(readAwx(file).events, id);
-		return event?.code ?? '// 이벤트를 찾을 수 없습니다. Studio에서 지워졌을 수 있으니 목록을 새로 고쳐 주세요.';
+		return event?.code ?? '// 이벤트를 찾을 수 없습니다. 지워졌거나 새로 만들어졌을 수 있으니 목록에서 다시 열어 주세요.';
 	} catch (error) {
 		return `// 코드를 읽을 수 없습니다 : ${error.message}`;
 	}
@@ -151,7 +157,13 @@ function createFlowPanels(extensionUri) {
 		draw(panel, source.awx);
 	};
 
-	return { open, panels, refresh: () => panels.forEach(({ panel, awx }) => draw(panel, awx)) };
+	// 속성만 바뀌면 흐름도 모양은 그대로라 다시 그려지지 않는다. 그래서 열려 있는 속성 창에도 따로 알린다.
+	const refresh = () => panels.forEach(({ panel, awx }) => {
+		draw(panel, awx);
+		panel.webview.postMessage({ type: 'changed' });
+	});
+
+	return { open, panels, refresh };
 }
 
 // 새 프로젝트를 둘 만한 폴더 : Studio가 쓰는 폴더, 지금 연 폴더 (프로젝트를 열었으면 그 프로젝트가 있는 폴더)
@@ -203,6 +215,17 @@ function activate(context) {
 		vscode.workspace.textDocuments.filter((document) => document.uri.scheme === CODE_SCHEME).forEach((document) => codeChanged.fire(document.uri));
 	};
 
+	// Studio나 AI가 파일을 고치면 저절로 다시 읽는다. 한 번 저장해도 신호가 여러 번 오므로 모아서 한 번만 읽는다.
+	let timer;
+	const refreshSoon = (uri) => {
+		if (isProjectPath(uri)) {
+			clearTimeout(timer);
+			timer = setTimeout(refresh, 300);
+		}
+	};
+	const editWatcher = vscode.workspace.createFileSystemWatcher('**/{process.json,*.awx}', true, false, true);
+	const listWatcher = vscode.workspace.createFileSystemWatcher('**', false, true, false);
+
 	const addProject = async () => {
 		let project;
 		try {
@@ -225,7 +248,8 @@ function activate(context) {
 	};
 
 	context.subscriptions.push(
-		treeChanged, codeChanged,
+		treeChanged, codeChanged, editWatcher, listWatcher, { dispose: () => clearTimeout(timer) },
+		editWatcher.onDidChange(refreshSoon), listWatcher.onDidCreate(refreshSoon), listWatcher.onDidDelete(refreshSoon),
 		vscode.window.registerTreeDataProvider('aworksViewer.projects', tree),
 		vscode.workspace.onDidChangeWorkspaceFolders(refresh),
 		vscode.workspace.onDidChangeConfiguration((event) => event.affectsConfiguration('aworksViewer.flowStyle') && flow.refresh()),

@@ -13,11 +13,13 @@
 	let zoom = 1;
 	let center = 0;
 	let selectedID = '';
+	let shownView = '';
+	const folds = saved.style === style ? saved.folds ?? {} : {};
 
 	// center는 흐름도 왼쪽 끝에서 화면 가운데까지의 거리
 	const save = () => {
 		center = page.clientWidth / 2 - flow.getBoundingClientRect().left;
-		vscode.setState({ zoom, style, left: page.scrollLeft, top: page.scrollTop, selectedID: props.hidden ? '' : selectedID });
+		vscode.setState({ zoom, style, left: page.scrollLeft, top: page.scrollTop, folds, selectedID: props.hidden ? '' : selectedID });
 	};
 
 	// ---- 확대 / 축소, 접기 / 펼치기
@@ -55,6 +57,14 @@
 	};
 	document.getElementById('expand').addEventListener('click', () => toggleAll(true));
 	document.getElementById('collapse').addEventListener('click', () => toggleAll(false));
+
+	// 다시 그려도 접고 펼친 상태가 남게 한다. 묶음은 이벤트 ID로, 안쪽 갈래(Then, Catch 등)는 묶음 ID와 순서로 구분한다.
+	const keyOf = (item) => item.dataset.id ?? `${item.closest('.group').dataset.id}/${[...item.parentElement.children].indexOf(item)}`;
+	flow.querySelectorAll('details').forEach((item) => { item.open = folds[keyOf(item)] ?? item.open; });
+	flow.addEventListener('toggle', ({ target }) => {
+		folds[keyOf(target)] = target.open;
+		save();
+	}, true);
 
 	// ---- 속성 창
 
@@ -115,13 +125,21 @@
 		timer = setTimeout(() => vscode.postMessage({ type: 'select', id: selectedID }), wait);
 	};
 	addEventListener('message', ({ data }) => {
+		if (data.type === 'changed' && !props.hidden) {
+			vscode.postMessage({ type: 'select', id: selectedID });
+		}
 		if (data.type !== 'properties' || data.id !== selectedID) {
 			return;
 		}
-		if (data.view) {
-			showProperties(data.view);
-		} else {
+		if (!data.view) {
 			closeProperties();
+			return;
+		}
+		// 내용이 그대로면 읽던 위치가 처음으로 돌아가지 않게 그대로 둔다.
+		const view = JSON.stringify(data.view);
+		if (props.hidden || view !== shownView) {
+			shownView = view;
+			showProperties(data.view);
 		}
 	});
 

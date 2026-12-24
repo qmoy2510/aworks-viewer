@@ -50,7 +50,48 @@ async function attach(target) {
 	return { send, run };
 }
 
-async function testStyle(style, port, root, folder) {
+// 파일이 바뀌면 새로 고침을 누르지 않아도 목록, 흐름도, 속성, 코드가 바뀌는지 본다. 파일을 고치므로 가상 프로젝트로만 한다.
+async function testAutoRefresh(folder, { flow, main, click, pointOf, properties }) {
+	const awx = path.join(folder, '시험 프로젝트.awx');
+	const edit = (before, after) => {
+		const text = fs.readFileSync(awx, 'utf8');
+		assert.ok(text.includes(before), before);
+		fs.writeFileSync(awx, text.replace(before, after));
+	};
+	// 다시 그리는 동안에는 화면이 잠깐 비어 있다.
+	const has = (expression, word) => async () => {
+		try {
+			return (await expression()).includes(word);
+		} catch {
+			return false;
+		}
+	};
+
+	await click(await pointOf('[data-id="log-1"]'));
+	edit('Message="&quot;시험 시작&quot;"', 'Message="&quot;바뀐 문구&quot;"');
+	await until(has(properties, '바뀐 문구'), '바뀐 속성');
+
+	await click(await pointOf('.group > summary > .fold'));
+	assert.strictEqual(await flow(`document.querySelector('.group').open`), false, '묶음이 접혀야 함');
+	edit('변수 초기화', '값 준비');
+	await until(has(() => flow(`document.querySelector('.code').innerText`), '값 준비'), '바뀐 흐름도');
+	await sleep(500);
+	assert.strictEqual(await flow(`document.querySelector('.group').open`), false, '다시 그려도 접은 묶음은 접혀 있어야 함');
+	assert.match(await properties(), /바뀐 문구/, '다시 그려도 속성 창은 열려 있어야 함');
+
+	edit('int_Count = 0;', 'int_Count = 7;');
+	await until(has(() => main.run(`[...document.querySelectorAll('.editor-instance .view-lines')].map((item) => item.innerText).join().replace(/\\s/g, ' ')`), 'int_Count = 7;'), '바뀐 코드');
+
+	fs.cpSync(path.join(folder, 'Task_Sample_Read'), path.join(folder, 'Task_Sample_New'), { recursive: true });
+	fs.renameSync(path.join(folder, 'Task_Sample_New', 'Task_Sample_Read.awx'), path.join(folder, 'Task_Sample_New', 'Task_Sample_New.awx'));
+	const info = JSON.parse(fs.readFileSync(path.join(folder, 'process.json'), 'utf8'));
+	info.fileList.push('Task_Sample_New\\Task_Sample_New.awx');
+	fs.writeFileSync(path.join(folder, 'process.json'), JSON.stringify(info));
+	await until(has(() => main.run(`document.querySelector('.sidebar .monaco-list').innerText`), 'Task_Sample_New'), '목록에 추가된 태스크');
+}
+
+async function testStyle(style, port, root, realFolder) {
+	const folder = realFolder ?? createSampleProject(path.join(root, `sample-${style}`));
 	const userData = path.join(root, `user-${style}`);
 	fs.mkdirSync(path.join(userData, 'User'), { recursive: true });
 	fs.writeFileSync(path.join(userData, 'User', 'settings.json'), JSON.stringify({
@@ -159,6 +200,11 @@ async function testStyle(style, port, root, folder) {
 		assert.strictEqual((await tabs()).length, before.length + 1, '코드를 더블클릭하면 탭이 하나 열려야 함');
 		await shot('코드');
 
+		if (!realFolder) {
+			await testAutoRefresh(folder, { flow, main, click, pointOf, properties });
+			await shot('자동 반영');
+		}
+
 		const pressEnter = async () => {
 			for (const type of ['rawKeyDown', 'keyUp']) {
 				await main.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
@@ -208,7 +254,7 @@ async function testStyle(style, port, root, folder) {
 
 (async () => {
 	const root = path.resolve(process.argv[2]);
-	const folder = process.argv[3] ? path.resolve(process.argv[3]) : createSampleProject(root);
+	const folder = process.argv[3] ? path.resolve(process.argv[3]) : undefined;
 	// 방금 쓴 포트를 다시 쓰면 연결되지 않을 때가 있어 매번 다른 번호를 쓴다.
 	const port = 20000 + Math.floor(Math.random() * 20000);
 	const results = await Promise.all([testStyle('simple', port, root, folder), testStyle('studio', port + 1, root, folder)]);
