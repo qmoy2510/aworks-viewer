@@ -4,27 +4,24 @@ A.Works RPA 프로젝트의 태스크 흐름도, 이벤트, C# 코드를 커서(
 
 ## 설치
 
-PowerShell을 저장소 폴더에서 열고 설치 파일(`.vsix`)을 만든다. 설치 파일은 저장소에 들어 있지 않다.
+1. [다운로드 페이지](https://github.com/qmoy2510/aworks-viewer/releases/latest)에서 `aworks-viewer.vsix`를 내려받는다.
+2. 커서나 VS Code에서 `Ctrl` + `Shift` + `P` → `Extensions: Install from VSIX...`를 실행하고 내려받은 파일을 고른다.
+3. `Ctrl` + `Shift` + `P` → `Reload Window`를 실행한다.
+
+PowerShell에서는 명령으로도 설치할 수 있다. 먼저 파일을 내려받는다.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build-vsix.ps1
+curl.exe -L -o "$env:TEMP\aworks-viewer.vsix" https://github.com/qmoy2510/aworks-viewer/releases/latest/download/aworks-viewer.vsix
 ```
 
-커서에 설치한다.
+커서에 설치한다. VS Code는 `cursor` 대신 `code`를 쓴다.
 
 ```powershell
-cursor --install-extension (Get-ChildItem .\aworks-viewer-*.vsix | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
-```
-
-VS Code에 설치한다.
-
-```powershell
-code --install-extension (Get-ChildItem .\aworks-viewer-*.vsix | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+cursor --install-extension "$env:TEMP\aworks-viewer.vsix"
 ```
 
 - 커서와 VS Code는 확장을 따로 보관한다. 둘 다 쓰면 각각 설치한다.
-- 설치하거나 새 버전으로 바꾼 뒤에는 `Ctrl` + `Shift` + `P` → `Reload Window`를 실행한다.
-- 명령을 찾을 수 없다고 나오면 `Ctrl` + `Shift` + `P` → `Extensions: Install from VSIX...`에서 만든 파일을 고른다.
+- 새 버전도 같은 방법으로 설치한다. 자동으로 바뀌지는 않는다.
 
 ## 커서에서 쓰기
 
@@ -71,13 +68,23 @@ code --install-extension (Get-ChildItem .\aworks-viewer-*.vsix | Sort-Object Las
 
 VS Code에서 이 폴더를 열고 `F5`를 누르면 확장이 켜진 새 창이 열린다.
 
-자동 시험은 PowerShell에서 실행한다. Node.js는 없어도 되지만 VS Code는 있어야 한다. 커서만 있는 PC에서는 설치 파일을 만들어 쓰는 것만 된다.
+자동 시험은 PowerShell에서 실행한다. Node.js는 없어도 되지만 VS Code는 있어야 한다. 커서만 있는 PC에서는 돌릴 수 없다.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\test\run.ps1
 ```
 
 `-UI`를 붙이면 VS Code를 따로 띄워 흐름도까지 시험한다. (약 30초)
+
+## 설치 파일 만들기
+
+고친 내용을 바로 써 보려면 PowerShell에서 설치 파일을 만들어 설치한다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build-vsix.ps1
+```
+
+`main`에 새 버전을 올리면 GitHub이 설치 파일을 만들어 다운로드 페이지에 올린다. 버전은 `package.json`의 `version`이다.
 
 ## 파일 구성
 
@@ -96,6 +103,7 @@ powershell -ExecutionPolicy Bypass -File .\test\run.ps1
 | `test/parser.test.js` | 파일 읽기, 흐름도, 속성 시험 |
 | `test/ui.test.js`, `test/sample.js` | 실제 VS Code에서 하는 화면 시험과 가상 프로젝트 |
 | `build-vsix.ps1` | 설치 파일 만들기 |
+| `.github/workflows/release.yml` | 새 버전의 설치 파일을 다운로드 페이지에 자동으로 올림 |
 | `CLAUDE.md` | Claude Code로 이어서 작업할 때 읽는 안내 |
 
 ## 아직 없는 기능

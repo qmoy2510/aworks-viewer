@@ -1,0 +1,45 @@
+name: 설치 파일 올리기
+
+# main에 올릴 때마다 빠른 시험을 돌린다.
+# package.json의 version이 아직 올리지 않은 버전이면 설치 파일을 만들어 Releases에 올린다.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 빠른 시험
+        run: node test/parser.test.js
+
+      - name: 설치 파일 만들기
+        shell: powershell
+        run: .\build-vsix.ps1
+
+      - name: 새 버전이면 Releases에 올리기
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $uploaded = gh release list --limit 1000 --json tagName --jq '.[].tagName'
+          if ($LASTEXITCODE -ne 0) { throw '올린 버전 목록을 읽지 못했습니다.' }
+          if ($uploaded -contains "v$version") {
+            Write-Host "이미 올린 버전이라 건너뜁니다 : v$version"
+            exit 0
+          }
+          # 내려받는 주소가 버전마다 바뀌지 않도록 파일 이름에서 버전을 뺀다.
+          Move-Item "aworks-viewer-$version.vsix" aworks-viewer.vsix
+          $notes = "아래 ``aworks-viewer.vsix``를 내려받아 커서나 VS Code에 설치합니다. 설치 방법은 [README](https://github.com/$env:GITHUB_REPOSITORY#설치)에 있습니다."
+          gh release create "v$version" aworks-viewer.vsix --target $env:GITHUB_SHA --title "v$version" --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw "올리지 못했습니다 : v$version" }
