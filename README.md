@@ -1,10 +1,48 @@
 # A.Works 프로젝트 보기
 
-A.Works RPA 프로젝트의 태스크 흐름도, 이벤트, C# 코드를 VS Code에서 읽기 전용으로 보는 확장이다. 빈 프로젝트를 새로 만들 수도 있다. 이미 있는 프로젝트 파일은 고치지 않는다. 개인이 만든 것이며 A.Works의 공식 제품이 아니다.
+A.Works RPA 프로젝트의 태스크 흐름도, 이벤트, C# 코드를 커서(Cursor)와 VS Code에서 읽기 전용으로 보는 확장이다. 빈 프로젝트를 새로 만들 수도 있다. 이미 있는 프로젝트 파일은 고치지 않는다. 개인이 만든 것이며 A.Works의 공식 제품이 아니다.
+
+## 설치
+
+PowerShell을 저장소 폴더에서 열고 설치 파일(`.vsix`)을 만든다. 설치 파일은 저장소에 들어 있지 않다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build-vsix.ps1
+```
+
+커서에 설치한다.
+
+```powershell
+cursor --install-extension (Get-ChildItem .\aworks-viewer-*.vsix | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+```
+
+VS Code에 설치한다.
+
+```powershell
+code --install-extension (Get-ChildItem .\aworks-viewer-*.vsix | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+```
+
+- 커서와 VS Code는 확장을 따로 보관한다. 둘 다 쓰면 각각 설치한다.
+- 설치하거나 새 버전으로 바꾼 뒤에는 `Ctrl` + `Shift` + `P` → `Reload Window`를 실행한다.
+- 명령을 찾을 수 없다고 나오면 `Ctrl` + `Shift` + `P` → `Extensions: Install from VSIX...`에서 만든 파일을 고른다.
+
+## 커서에서 쓰기
+
+흐름도, 속성, 코드 보기, 새 프로젝트 만들기는 VS Code와 같다. 화면 배치가 달라 아래만 다르다.
+
+| 할 일 | 방법 |
+|---|---|
+| 프로젝트 열기 | `File` → `Open Folder`로 A.Works 프로젝트 폴더를 연다. A.Works 목록이 바로 열린다 |
+| 목록 다시 보기 | `Ctrl` + `Shift` + `P` → `A.Works`를 적고 `Focus on 프로젝트 View`를 고른다 |
+| A.Works 아이콘 찾기 | 커서는 아이콘 줄이 왼쪽 세로 막대가 아니라 옆 창에 가로로 있다. 아이콘이 많아 보이지 않으면 위의 방법으로 연다 |
+| 새 프로젝트 만들기 | 목록 위의 `+` 버튼. 또는 `Ctrl` + `Shift` + `P` → `A.Works: 새 프로젝트 만들기` |
+| 흐름도 모양 바꾸기 | `Ctrl` + `Shift` + `P` → `Open Settings (UI)` → `aworks`를 찾아 `Flow Style`에서 고른다 |
+
+아이콘 줄을 VS Code처럼 세로로 두려면 같은 설정 화면에서 `workbench.activityBar.orientation`을 `vertical`로 바꾸고 커서를 다시 켠다.
 
 ## 사용 방법
 
-1. VS Code의 `Open Folder`로 A.Works 프로젝트 폴더(`process.json`이 있는 폴더)를 연다. A.Works 목록이 바로 열린다. 다른 화면으로 옮긴 뒤에는 왼쪽 막대의 A.Works 아이콘을 누른다.
+1. `Open Folder`로 A.Works 프로젝트 폴더(`process.json`이 있는 폴더)를 연다. A.Works 목록이 바로 열린다. 다른 화면으로 옮긴 뒤에는 A.Works 아이콘을 누른다.
 2. 태스크를 누르면 흐름도가 열리고, 목록에서도 이벤트가 실행 순서대로 펼쳐진다.
 3. 흐름도에서 상자나 묶음의 제목을 한 번 누르면 오른쪽에 속성이 나온다. `Esc`나 `×`로 닫는다. `Code Expression`을 더블클릭하면 안에 든 C# 코드가, 태스크 상자나 `Call Task`를 더블클릭하면 그 태스크의 흐름도가 열린다. 목록에서는 한 번만 눌러도 열린다.
 4. Studio에서 저장한 뒤에는 목록 위의 새로 고침 버튼을 누른다.
@@ -22,7 +60,7 @@ A.Works RPA 프로젝트의 태스크 흐름도, 이벤트, C# 코드를 VS Code
 ### 알아 둘 점
 
 - 연 폴더 안의 프로젝트만 나온다. `RPAXmlData`처럼 프로젝트가 모여 있는 폴더를 열면 그 안의 프로젝트가 모두 나온다.
-- 흐름도 모양은 설정(`Ctrl` + `,`)에서 `aworks`를 찾아 `Flow Style`로 고른다. 바꾸면 바로 적용된다.
+- 흐름도 모양은 설정(VS Code는 `Ctrl` + `,`, 커서는 위의 표 참고)에서 `aworks`를 찾아 `Flow Style`로 고른다. 바꾸면 바로 적용된다.
 	- `간단하게`(기본값) : 색이 있는 상자는 더블클릭으로 열 수 있다. 파란색은 코드, 보라색은 다른 태스크다. 이벤트가 없는 Then / Else는 나오지 않는다.
 	- `Studio와 비슷하게` : 아이콘이 있는 카드 모양이고, 빈 Then / Else도 나온다.
 - 흐름도는 `Ctrl` + 휠로 확대 / 축소한다. 마우스 오른쪽 버튼을 누른 채 끌면 화면이 움직이고, 빈 곳에서는 왼쪽 버튼으로도 된다. 묶음은 제목 줄의 화살표를 누르거나 제목을 더블클릭해서 접고 펼치며, 처음에는 Studio에서 저장한 상태로 나온다.
@@ -33,21 +71,13 @@ A.Works RPA 프로젝트의 태스크 흐름도, 이벤트, C# 코드를 VS Code
 
 VS Code에서 이 폴더를 열고 `F5`를 누르면 확장이 켜진 새 창이 열린다.
 
-자동 시험은 PowerShell에서 실행한다. Node.js는 없어도 된다.
+자동 시험은 PowerShell에서 실행한다. Node.js는 없어도 되지만 VS Code는 있어야 한다. 커서만 있는 PC에서는 설치 파일을 만들어 쓰는 것만 된다.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\test\run.ps1
 ```
 
 `-UI`를 붙이면 VS Code를 따로 띄워 흐름도까지 시험한다. (약 30초)
-
-## 설치 파일 만들기 (PowerShell)
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\build-vsix.ps1
-```
-
-만들어진 `.vsix`는 VS Code의 확장 화면 → `...` → `VSIX에서 설치`로 설치한다. `.vsix`는 저장소에 올리지 않으므로 clone한 뒤에는 먼저 만든다.
 
 ## 파일 구성
 
