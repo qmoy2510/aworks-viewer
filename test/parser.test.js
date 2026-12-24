@@ -9,6 +9,7 @@ const { parseXml, parseAwx, findEvent } = require('../src/awxParser');
 const { listProjects, listAwxFiles, readAwx } = require('../src/projects');
 const { renderFlow, renderPage } = require('../src/flowHtml');
 const { describeEvent } = require('../src/properties');
+const { checkProjectName, createProject } = require('../src/createProject');
 
 const SAMPLE = `\uFEFF<?xml version="1.0" encoding="utf-8"?>
 <Task>
@@ -50,6 +51,15 @@ const SAMPLE = `\uFEFF<?xml version="1.0" encoding="utf-8"?>
     <Link Source="try-1" Target="log-end" />
   </Links>
 </Task>`;
+
+function withTempFolder(run) {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aworks-viewer-'));
+	try {
+		run(root);
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
+}
 
 const tests = {
 	'연결선 순서대로 놓고, 연결 안 된 이벤트는 뒤에 붙임'() {
@@ -155,6 +165,41 @@ const tests = {
 	'서로 이어진 연결선이 있어도 멈추지 않음'() {
 		const loop = SAMPLE.replace('Source="try-1" Target="log-end"', 'Source="try-1" Target="code-1"');
 		assert.strictEqual(parseAwx(loop).events.length, 5);
+	},
+	'새 프로젝트 : 빈 프로젝트를 만들고, 만든 것을 다시 읽음'() {
+		withTempFolder((root) => {
+			const project = createProject(root, ' 새 업무 ');
+			assert.deepStrictEqual(project, { name: '새 업무', folder: path.join(root, '새 업무') });
+			assert.deepStrictEqual(fs.readdirSync(project.folder).sort(), ['.Resource', 'process.json', '새 업무.awx']);
+			assert.deepStrictEqual(listProjects(root), [project]);
+			const [start, ...tasks] = listAwxFiles(project.folder);
+			assert.deepStrictEqual([start.name, start.isProcess, tasks.length], ['새 업무', true, 0]);
+			assert.deepStrictEqual(readAwx(start.file), { kind: 'Process', version: '3.1.0.0', events: [] });
+			for (const file of ['process.json', '새 업무.awx']) {
+				const text = fs.readFileSync(path.join(project.folder, file), 'utf8');
+				assert.ok(text.startsWith('\uFEFF') && !/[^\r]\n/.test(text), `${file} : BOM과 CRLF가 있어야 함`);
+			}
+			const readID = (folder) => JSON.parse(fs.readFileSync(path.join(folder, 'process.json'), 'utf8').slice(1)).id;
+			assert.match(readID(project.folder), /^[a-z]{8}(-[a-z]{4}){3}-[a-z]{12}$/);
+			assert.notStrictEqual(readID(createProject(root, '둘째').folder), readID(project.folder));
+		});
+	},
+	'새 프로젝트 : 이미 있는 폴더, 다른 프로젝트 안, 잘못된 이름이면 만들지 않음'() {
+		withTempFolder((root) => {
+			fs.mkdirSync(path.join(root, 'Work'));
+			fs.writeFileSync(path.join(root, 'Work', '메모.txt'), '그대로');
+			assert.throws(() => createProject(root, 'work'), /이미 있습니다/);
+			assert.deepStrictEqual(fs.readdirSync(path.join(root, 'Work')), ['메모.txt']);
+
+			const { folder } = createProject(root, '바깥');
+			assert.throws(() => createProject(path.join(folder, '.Resource'), '안쪽'), /다른 프로젝트 안에는/);
+			for (const name of ['', '  ', 'a/b', '..\\밖', 'a:b', '.숨김', '끝.', 'NUL', 'com1.x']) {
+				assert.notStrictEqual(checkProjectName(name), '', name);
+				assert.throws(() => createProject(root, name), undefined, name);
+			}
+			assert.strictEqual(checkProjectName('Task_주문 처리 (2)'), '');
+			assert.deepStrictEqual(fs.readdirSync(root).sort(), ['Work', '바깥']);
+		});
 	},
 	'프로젝트와 태스크 목록'() {
 		const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aworks-viewer-'));

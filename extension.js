@@ -1,11 +1,15 @@
 'use strict';
-// A.Works 프로젝트를 왼쪽 목록에 보여주고, 코드를 읽기 전용 화면으로 연다.
+// A.Works 프로젝트를 왼쪽 목록에 보여주고, 코드를 읽기 전용 화면으로 연다. 빈 프로젝트도 만들 수 있다.
 
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const vscode = require('vscode');
 const { findEvent } = require('./src/awxParser');
+const { checkProjectName, createProject } = require('./src/createProject');
 const escapeHtml = require('./src/escapeHtml');
 const { renderFlow, renderPage } = require('./src/flowHtml');
-const { listProjects, listAwxFiles, readAwx } = require('./src/projects');
+const { isProject, listProjects, listAwxFiles, readAwx } = require('./src/projects');
 const { describeEvent } = require('./src/properties');
 
 const CODE_SCHEME = 'aworks-code';
@@ -150,6 +154,30 @@ function createFlowPanels(extensionUri) {
 	return { open, panels, refresh: () => panels.forEach(({ panel, awx }) => draw(panel, awx)) };
 }
 
+// 새 프로젝트를 둘 만한 폴더 : Studio가 쓰는 폴더, 지금 연 폴더 (프로젝트를 열었으면 그 프로젝트가 있는 폴더)
+function listPlaces() {
+	const { OneDrive: oneDrive } = process.env;
+	const documents = [path.join(os.homedir(), 'Documents'), ...(oneDrive ? [path.join(oneDrive, 'Documents'), path.join(oneDrive, '문서')] : [])];
+	const studio = documents.map((folder) => path.join(folder, 'aworks', 'RPAXmlData')).filter((folder) => fs.existsSync(folder));
+	const opened = (vscode.workspace.workspaceFolders ?? []).filter((folder) => folder.uri.scheme === 'file')
+		.map(({ uri }) => isProject(uri.fsPath) ? { folder: path.dirname(uri.fsPath), note: '지금 연 프로젝트가 있는 폴더' } : { folder: uri.fsPath, note: '지금 연 폴더' });
+	const places = [...opened, ...studio.map((folder) => ({ folder, note: 'Studio 프로젝트 폴더' }))];
+	// 같은 폴더는 한 번만, Studio 폴더를 맨 위에 보여준다.
+	return [...new Map(places.map((place) => [place.folder.toLowerCase(), place])).values()].sort((a, b) => studio.includes(b.folder) - studio.includes(a.folder));
+}
+
+async function askNewProject() {
+	const title = '새 A.Works 프로젝트';
+	const name = await vscode.window.showInputBox({ title, prompt: '프로젝트 이름을 적고 Enter를 누르세요.', validateInput: (value) => value && checkProjectName(value) });
+	if (!name) {
+		return undefined;
+	}
+	const places = listPlaces().map(({ folder, note }) => ({ label: folder, description: note, folder }));
+	const place = await vscode.window.showQuickPick([...places, { label: '다른 폴더 고르기...' }], { title, placeHolder: `"${name.trim()}" 폴더를 만들 곳` });
+	const parent = place && (place.folder ?? (await vscode.window.showOpenDialog({ title: '프로젝트를 만들 곳', openLabel: '여기에 만들기', canSelectFiles: false, canSelectFolders: true }))?.[0].fsPath);
+	return parent && createProject(parent, name);
+}
+
 function activate(context) {
 	const treeChanged = new vscode.EventEmitter();
 	const codeChanged = new vscode.EventEmitter();
@@ -175,6 +203,27 @@ function activate(context) {
 		vscode.workspace.textDocuments.filter((document) => document.uri.scheme === CODE_SCHEME).forEach((document) => codeChanged.fire(document.uri));
 	};
 
+	const addProject = async () => {
+		let project;
+		try {
+			project = await askNewProject();
+		} catch (error) {
+			vscode.window.showErrorMessage(`프로젝트를 만들지 못했습니다. ${error.message}`);
+		}
+		if (!project) {
+			return;
+		}
+		refresh();
+		flow.open({ project, awx: listAwxFiles(project.folder)[0] });
+
+		// 연 폴더 밖에 만들었으면 목록에 나오지 않으므로 여는 버튼을 함께 보여준다.
+		const isListed = listOpenedProjects().some((item) => item.folder.toLowerCase() === project.folder.toLowerCase());
+		const answer = await vscode.window.showInformationMessage(`프로젝트를 만들었습니다 : ${project.folder}`, ...(isListed ? [] : ['새 창에서 열기']));
+		if (answer) {
+			vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(project.folder), { forceNewWindow: true });
+		}
+	};
+
 	context.subscriptions.push(
 		treeChanged, codeChanged,
 		vscode.window.registerTreeDataProvider('aworksViewer.projects', tree),
@@ -182,6 +231,7 @@ function activate(context) {
 		vscode.workspace.onDidChangeConfiguration((event) => event.affectsConfiguration('aworksViewer.flowStyle') && flow.refresh()),
 		vscode.workspace.registerTextDocumentContentProvider(CODE_SCHEME, { onDidChange: codeChanged.event, provideTextDocumentContent: readCode }),
 		vscode.commands.registerCommand('aworksViewer.refresh', refresh),
+		vscode.commands.registerCommand('aworksViewer.createProject', addProject),
 		vscode.commands.registerCommand('aworksViewer.openFlow', flow.open),
 		vscode.commands.registerCommand('aworksViewer.openCode', (uri) => vscode.window.showTextDocument(uri, { preview: true }))
 	);

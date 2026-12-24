@@ -57,8 +57,12 @@ async function testStyle(style, port, root, folder) {
 		'aworksViewer.flowStyle': style, 'workbench.startupEditor': 'none', 'workbench.secondarySideBar.defaultVisibility': 'hidden',
 		'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'security.workspace.trust.enabled': false
 	}));
-	const env = { ...process.env };
-	delete env.ELECTRON_RUN_AS_NODE;
+	// 새 프로젝트가 실제 문서 폴더에 만들어지지 않도록 사용자 폴더를 시험용 폴더로 바꾼다.
+	const home = path.join(root, `home-${style}`);
+	const studioFolder = path.join(home, 'Documents', 'aworks', 'RPAXmlData');
+	fs.mkdirSync(studioFolder, { recursive: true });
+	const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ELECTRON_RUN_AS_NODE|USERPROFILE|OneDrive.*)$/i.test(name)));
+	env.USERPROFILE = home;
 	const child = spawn(process.execPath, [
 		`--user-data-dir=${userData}`, `--extensions-dir=${path.join(root, 'extensions')}`, `--extensionDevelopmentPath=${path.join(__dirname, '..')}`,
 		`--remote-debugging-port=${port}`, '--skip-welcome', '--skip-release-notes', '--disable-telemetry', folder
@@ -154,6 +158,33 @@ async function testStyle(style, port, root, folder) {
 		await doubleClick(await pointOf('.code'));
 		assert.strictEqual((await tabs()).length, before.length + 1, '코드를 더블클릭하면 탭이 하나 열려야 함');
 		await shot('코드');
+
+		const pressEnter = async () => {
+			for (const type of ['rawKeyDown', 'keyUp']) {
+				await main.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+			}
+		};
+		const readScreen = (selector) => main.run(`[...document.querySelectorAll(${JSON.stringify(selector)})].map((item) => item.innerText.replace(/\\s+/g, ' ')).join(' | ')`);
+		const addProject = async (name) => {
+			await click(await main.run(`(() => { const box = document.querySelector('.sidebar [aria-label^="새 프로젝트 만들기"]').getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })()`));
+			await main.send('Input.insertText', { text: name });
+			await sleep(300);
+			await pressEnter();
+			const place = await until(() => readScreen('.quick-input-list .monaco-list-row.focused'), '만들 곳 목록');
+			assert.ok(place.includes(studioFolder), `시험용 폴더가 먼저 나와야 함 : ${place}`);
+			await shot('만들 곳');
+			await pressEnter();
+		};
+		await addProject('새 시험');
+		await until(() => fs.existsSync(path.join(studioFolder, '새 시험', 'process.json')), '새 프로젝트 파일');
+		await until(async () => (await tabs()).includes('새 시험'), '새 프로젝트의 흐름도');
+		const notice = await until(() => readScreen('.notification-toast'), '알림');
+		assert.ok(notice.includes('프로젝트를 만들었습니다') && notice.includes('새 창에서 열기'), notice);
+		await sleep(800);
+		await shot('새 프로젝트');
+		await addProject('새 시험');
+		await until(async () => (await readScreen('.notification-toast')).includes('이미 있습니다'), '같은 이름 알림');
+		assert.deepStrictEqual(fs.readdirSync(studioFolder), ['새 시험']);
 		console.log(`통과 : ${style}`);
 		return true;
 	} catch (error) {

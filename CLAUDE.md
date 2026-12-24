@@ -1,6 +1,6 @@
 # aworks-viewer
 
-A.Works RPA 프로젝트(`.awx`)를 VS Code에서 **읽기 전용**으로 보는 확장이다. 태스크를 누르면 흐름도가 열리고, 블록을 누르면 속성이, 더블클릭하면 C# 코드나 다른 태스크가 열린다.
+A.Works RPA 프로젝트(`.awx`)를 VS Code에서 **읽기 전용**으로 보는 확장이다. 빈 프로젝트를 새로 만들 수도 있다. 태스크를 누르면 흐름도가 열리고, 블록을 누르면 속성이, 더블클릭하면 C# 코드나 다른 태스크가 열린다.
 
 사용 방법과 파일 구성은 `README.md`에 있다. 이 문서에는 이어서 개발할 때 필요한 것만 적는다.
 
@@ -23,7 +23,7 @@ VS Code에서 이 폴더를 열고 `F5`를 누르면 설치하지 않고도 확�
 
 사용자가 직접 정했거나 지적한 내용이다. 바꿔야 하면 먼저 묻는다.
 
-- **프로젝트 파일을 고치지 않는다.** 확장에는 파일을 쓰는 코드를 넣지 않는다. 시험할 때도 실제 프로젝트는 읽기만 한다.
+- **이미 있는 프로젝트 파일을 고치지 않는다.** 파일을 쓰는 코드는 새 프로젝트를 만드는 `src/createProject.js`에만 두고, 폴더나 파일이 이미 있으면 멈춘다. 시험할 때도 실제 프로젝트는 읽기만 하고, 새 프로젝트는 임시 폴더에만 만든다.
 - **저장소는 공개다. 실제 업무 프로젝트의 이름, 코드, 셀렉터, 계정, 개인 경로를 넣지 않는다.** 한 번 올리면 지워도 기록에 남는다. 시험 데이터는 `test/sample.js`처럼 지어낸 것만 쓰고, 화면 그림도 올리지 않는다. 커밋 메시지도 마찬가지다.
 - 커밋에 개인 이메일이 들어가지 않게 한다. 새로 clone했으면 `git config user.email`을 확인하고, GitHub의 noreply 주소가 아니면 사용자에게 알린다.
 - **연 폴더의 프로젝트만 보여준다.** PC에 있는 다른 프로젝트를 찾아 나서지 않는다.
@@ -47,6 +47,7 @@ VS Code에서 이 폴더를 열고 `F5`를 누르면 설치하지 않고도 확�
 	→ extension.js (왼쪽 목록, 코드 화면, 흐름도 탭)
 	→ src/flowHtml.js → flowSimple.js 또는 flowStudio.js (흐름도 HTML)
 	→ src/properties.js (속성 창에 보낼 이름과 값)
+src/createProject.js : 빈 프로젝트 만들기 (목록 위의 + 버튼)
 media/flow.js : 흐름도 화면 안에서 도는 코드. extension.js와는 메시지로만 주고받는다.
 ```
 
@@ -71,6 +72,8 @@ A.Works 3.1과 3.4 프로젝트를 읽으며 확인한 내용이다.
 - 넘기는 Input / Output은 `Call Task`와 `Sub Task`는 이벤트 안에, 시작 프로세스의 태스크 상자는 파일 맨 위 `<InputOutputVariables>`에 `Target`으로 적혀 있다.
 - 파일의 이름과 Studio 화면의 이름이 다른 것이 있다. (`IsDisable` → Disable, `TypeOption` → Option, `MaxmizeWindow` → Maximize Window) 이름표는 `src/properties.js`의 `LABELS`에 있다.
 - `JavaScript` 속성은 base64로 적혀 있다.
+- 빈 프로젝트는 `process.json`, `프로젝트이름.awx`, `.Resource` 폴더로 되어 있다. `src/createProject.js`가 만드는 내용은 Studio 3.4.0이 만든 것과 버전만 다르다. 버전은 실제 개발 환경에 맞춰 `3.1.0.0`으로 적는다.
+- 줄바꿈은 CRLF다.
 
 ## 겪은 문제
 

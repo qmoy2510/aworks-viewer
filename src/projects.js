@@ -45,4 +45,4 @@ function readAwx(file) {
 	return parseAwx(readText(file));
 }
 
-module.exports = { listProjects, listAwxFiles, readAwx };
+module.exports = { isProject, listProjects, listAwxFiles, readAwx };

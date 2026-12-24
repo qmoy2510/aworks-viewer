@@ -1,8 +1,8 @@
 {
 	"name": "aworks-viewer",
 	"displayName": "A.Works 프로젝트 보기",
-	"description": "A.Works RPA 프로젝트의 태스크 흐름도, 이벤트, C# 코드를 읽기 전용으로 보여줍니다.",
-	"version": "0.4.0",
+	"description": "A.Works RPA 프로젝트의 태스크 흐름도, 이벤트, C# 코드를 읽기 전용으로 보여주고, 빈 프로젝트를 만듭니다.",
+	"version": "0.5.0",
 	"publisher": "local",
 	"private": true,
 	"engines": {
@@ -83,10 +83,16 @@
 		"viewsWelcome": [
 			{
 				"view": "aworksViewer.projects",
-				"contents": "연 폴더에 A.Works 프로젝트가 없습니다.\nprocess.json이 있는 프로젝트 폴더를 열어 주세요.\n[폴더 열기](command:vscode.openFolder)"
+				"contents": "연 폴더에 A.Works 프로젝트가 없습니다.\nprocess.json이 있는 프로젝트 폴더를 열어 주세요.\n[폴더 열기](command:vscode.openFolder)\n[새 프로젝트 만들기](command:aworksViewer.createProject)"
 			}
 		],
 		"commands": [
+			{
+				"command": "aworksViewer.createProject",
+				"title": "새 프로젝트 만들기",
+				"category": "A.Works",
+				"icon": "$(add)"
+			},
 			{
 				"command": "aworksViewer.refresh",
 				"title": "새로 고침",
@@ -106,6 +112,11 @@
 		],
 		"menus": {
 			"view/title": [
+				{
+					"command": "aworksViewer.createProject",
+					"when": "view == aworksViewer.projects",
+					"group": "navigation@0"
+				},
 				{
 					"command": "aworksViewer.refresh",
 					"when": "view == aworksViewer.projects",
