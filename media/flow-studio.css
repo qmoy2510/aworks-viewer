@@ -1,0 +1,58 @@
+/* Studio와 비슷한 모양. Studio 흐름도와 비슷한 색을 쓴다. VS Code 테마와 관계없이 같은 색으로 나온다. */
+body {
+	color: #d5d8e0;
+	background: #1d1f28;
+}
+.canvas { background: radial-gradient(#2c2f3b 1px, transparent 1px) 0 0 / 16px 16px; }
+
+.toolbar { gap: 4px; padding: 4px; border-radius: 4px; background: #1d1f28; }
+.toolbar button { min-width: 28px; padding: 4px 9px; border: 1px solid #454a58; border-radius: 3px; color: #d5d8e0; background: #2b2e39; }
+.toolbar button:hover { background: #3a3f4d; }
+
+.start { box-sizing: border-box; width: 204px; padding: 6px; border: 1px solid #c9cdd6; background: #1d1f28; font-weight: 600; text-align: center; }
+
+.arrow { width: 2px; height: 27px; background: #d5d8e0; }
+.arrow::after { left: -4px; border: 5px solid transparent; border-top: 7px solid #d5d8e0; border-bottom: 0; }
+.gap { height: 32px; }
+
+svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.no { flex: none; min-width: 14px; font-size: 11px; text-align: right; }
+.caption { overflow: hidden; text-overflow: ellipsis; }
+.note { flex: none; margin-left: auto; padding: 0 5px; border-radius: 7px; color: #fff; background: #a5622a; font-size: 10px; }
+
+/* 일반 이벤트 */
+.node { box-sizing: border-box; width: 204px; }
+.card { min-height: 56px; padding: 5px 8px 8px; border-bottom: 3px solid #c3c7d1; color: #4c505c; background: #fff; }
+.card .head { display: flex; align-items: center; gap: 5px; color: #6b6f7c; font-size: 11px; }
+.card .caption { display: -webkit-box; margin-top: 5px; color: #2f323b; line-height: 1.4; word-break: break-all; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.card.code { border-bottom-color: #2c8caa; }
+.card.code .head svg, .card.code .head b { color: #d8366f; }
+
+/* 태스크 상자 */
+.task { display: flex; align-items: center; gap: 6px; min-height: 31px; padding: 4px 9px; color: #d5d8e0; background: #3a3d48; }
+.task svg, .task b { color: #45b5d6; }
+.task b { overflow-wrap: anywhere; }
+
+.node:hover, .node:focus-visible { outline: 1px solid #45b5d6; outline-offset: 1px; }
+.node.selected, .group.selected > summary { outline: 2px solid #45b5d6; }
+
+/* 묶음 이벤트 */
+.group { min-width: 256px; border: 1px solid #454a58; border-top: 3px solid #2c8caa; background: #20232dcc; }
+.group > summary { display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 30px; padding: 4px 10px; background: #363944; }
+.group > summary .caption { max-width: 300px; white-space: nowrap; }
+.group > summary svg, .group > summary b { flex: none; color: #45b5d6; }
+.fold { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: -2px -5px -2px auto; border-radius: 3px; }
+.fold:hover { background: #4b5060; }
+.fold::before { content: ''; width: 6px; height: 6px; margin-top: -3px; border: solid #c9cdd6; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+details[open] > summary > .fold::before { margin-top: 4px; transform: rotate(225deg); }
+.group > summary .note { margin-left: 4px; }
+.lanes { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 25px; }
+.lanes.side { flex-direction: row; align-items: flex-start; justify-content: center; }
+.section { min-width: 236px; border: 1px dashed #4b5060; }
+.section > summary { display: flex; align-items: center; padding: 4px 9px; color: #b9bec9; background: #2a2d38; font-weight: 600; }
+.section > .lane { padding: 14px 15px; }
+.empty { padding: 6px; color: #777c8a; text-align: center; }
+
+.alone { outline: 1px dashed #d98b45; outline-offset: 3px; }
+.off { opacity: 0.45; }
+.error { color: #f19a9a; }

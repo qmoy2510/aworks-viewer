@@ -1,0 +1,50 @@
+/* 간단한 모양. 색은 VS Code 테마를 따른다. 더블클릭으로 열 수 있는 상자(코드, 태스크)에만 색을 넣는다. */
+body {
+	--line: color-mix(in srgb, var(--vscode-foreground) 22%, transparent);
+	--dim: color-mix(in srgb, var(--vscode-foreground) 62%, var(--vscode-editor-background));
+	color: var(--vscode-foreground);
+	line-height: 1.45;
+	background: var(--vscode-editor-background);
+}
+
+.toolbar { gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--vscode-editor-background); }
+.toolbar button { min-width: 26px; padding: 3px 8px; border: 0; border-radius: 4px; color: var(--dim); background: none; }
+.toolbar button:hover { color: var(--vscode-foreground); background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); }
+
+.start { padding: 2px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--dim); }
+
+/* 이어진 이벤트 사이의 화살표 */
+.arrow { width: 1px; height: 16px; background: var(--dim); }
+.arrow::after { left: -2px; width: 4px; height: 4px; border: solid var(--dim); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.gap { height: 20px; }
+
+.no, .type, .count { color: var(--dim); font-size: 11px; }
+.no { margin-right: 3px; }
+.note { color: var(--vscode-editorWarning-foreground); font-size: 11px; }
+
+/* 일반 이벤트 */
+.node { display: -webkit-box; box-sizing: border-box; width: 280px; padding: 5px 10px; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--vscode-editor-background); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.code, .call { --accent: var(--vscode-charts-blue); border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 9%, var(--vscode-editor-background)); }
+.call { --accent: var(--vscode-charts-purple); }
+.code .type, .call .type { color: var(--accent); }
+.code:hover, .call:hover { border-color: var(--accent); }
+.code:focus-visible, .call:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* 묶음 이벤트 */
+.fold { display: inline-block; margin: -4px 0 -4px -6px; padding: 4px 7px 4px 7px; border-radius: 4px; }
+.fold:hover { background: color-mix(in srgb, var(--vscode-foreground) 14%, transparent); }
+.fold::before { content: ''; display: inline-block; width: 4px; height: 4px; margin-bottom: 2px; border: solid var(--dim); border-width: 0 1px 1px 0; transform: rotate(-45deg); }
+details[open] > summary > .fold::before { margin-bottom: 3px; transform: rotate(45deg); }
+.group { box-sizing: border-box; min-width: 280px; border: 1px solid var(--line); border-radius: 8px; }
+.group > summary { max-width: 420px; padding: 5px 10px; overflow-wrap: anywhere; }
+.group > summary:hover { background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent); }
+.group > summary .title { font-weight: 600; }
+details[open] > summary > .count { display: none; }
+.lanes { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px 12px 12px; }
+.lanes.side { flex-direction: row; align-items: flex-start; justify-content: center; gap: 14px; }
+.section > summary { margin-bottom: 4px; color: var(--dim); font-size: 11px; }
+.empty { color: var(--dim); font-size: 11px; }
+
+.alone { border-style: dashed; border-color: var(--vscode-editorWarning-foreground); }
+.off { opacity: 0.5; }
+.error { color: var(--vscode-errorForeground); }

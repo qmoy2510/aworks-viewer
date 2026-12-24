@@ -1,0 +1,60 @@
+# A.Works 프로젝트 보기
+
+A.Works RPA 프로젝트의 태스크 흐름도, 이벤트, C# 코드를 VS Code에서 읽기 전용으로 보는 확장이다. 프로젝트 파일은 고치지 않는다. 개인이 만든 것이며 A.Works의 공식 제품이 아니다.
+
+## 사용 방법
+
+1. VS Code의 `Open Folder`로 A.Works 프로젝트 폴더(`process.json`이 있는 폴더)를 연다. A.Works 목록이 바로 열린다. 다른 화면으로 옮긴 뒤에는 왼쪽 막대의 A.Works 아이콘을 누른다.
+2. 태스크를 누르면 흐름도가 열리고, 목록에서도 이벤트가 실행 순서대로 펼쳐진다.
+3. 흐름도에서 상자나 묶음의 제목을 한 번 누르면 오른쪽에 속성이 나온다. `Esc`나 `×`로 닫는다. `Code Expression`을 더블클릭하면 안에 든 C# 코드가, 태스크 상자나 `Call Task`를 더블클릭하면 그 태스크의 흐름도가 열린다. 목록에서는 한 번만 눌러도 열린다.
+4. Studio에서 저장한 뒤에는 목록 위의 새로 고침 버튼을 누른다.
+
+- 연 폴더 안의 프로젝트만 나온다. `RPAXmlData`처럼 프로젝트가 모여 있는 폴더를 열면 그 안의 프로젝트가 모두 나온다.
+- 흐름도 모양은 설정(`Ctrl` + `,`)에서 `aworks`를 찾아 `Flow Style`로 고른다. 바꾸면 바로 적용된다.
+	- `간단하게`(기본값) : 색이 있는 상자는 더블클릭으로 열 수 있다. 파란색은 코드, 보라색은 다른 태스크다. 이벤트가 없는 Then / Else는 나오지 않는다.
+	- `Studio와 비슷하게` : 아이콘이 있는 카드 모양이고, 빈 Then / Else도 나온다.
+- 흐름도는 `Ctrl` + 휠로 확대 / 축소한다. 마우스 오른쪽 버튼을 누른 채 끌면 화면이 움직이고, 빈 곳에서는 왼쪽 버튼으로도 된다. 묶음은 제목 줄의 화살표를 누르거나 제목을 더블클릭해서 접고 펼치며, 처음에는 Studio에서 저장한 상태로 나온다.
+- 속성 창에는 이벤트의 속성, 태스크에 넘기는 Input / Output, 공통 속성이 나온다. 이름은 Studio 화면을 따르고, 따옴표로 직접 적은 비밀번호는 가린다.
+- `연결 안 됨`은 들어오는 연결선이 없는 이벤트, `사용 안 함`은 Studio에서 꺼 둔 이벤트다.
+
+## 시험 실행
+
+VS Code에서 이 폴더를 열고 `F5`를 누르면 확장이 켜진 새 창이 열린다.
+
+자동 시험은 PowerShell에서 실행한다. Node.js는 없어도 된다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\test\run.ps1
+```
+
+`-UI`를 붙이면 VS Code를 따로 띄워 흐름도까지 시험한다. (약 30초)
+
+## 설치 파일 만들기 (PowerShell)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build-vsix.ps1
+```
+
+만들어진 `.vsix`는 VS Code의 확장 화면 → `...` → `VSIX에서 설치`로 설치한다. `.vsix`는 저장소에 올리지 않으므로 clone한 뒤에는 먼저 만든다.
+
+## 파일 구성
+
+| 파일 | 내용 |
+|---|---|
+| `extension.js` | 목록, 코드 보기 화면, 버튼 |
+| `src/awxParser.js` | `.awx`를 읽어 이벤트 목록으로 바꿈 |
+| `src/flowHtml.js`, `media/flow.*` | 흐름도 화면에서 두 모양이 함께 쓰는 부분 |
+| `src/flowSimple.js`, `media/flow-simple.css` | 흐름도 모양 : 간단하게 |
+| `src/flowStudio.js`, `media/flow-studio.css` | 흐름도 모양 : Studio와 비슷하게 |
+| `src/properties.js` | 속성 창에 보여줄 이름과 값 |
+| `src/projects.js` | 프로젝트와 태스크 목록 |
+| `syntaxes/` | 코드 화면의 색. VS Code에 기본으로 있는 C# 색 규칙을 빌려 쓴다. C# 파일로 열지 않아 C# Dev Kit이 켜지지 않는다 |
+| `test/run.ps1` | 시험 실행 |
+| `test/parser.test.js` | 파일 읽기, 흐름도, 속성 시험 |
+| `test/ui.test.js`, `test/sample.js` | 실제 VS Code에서 하는 화면 시험과 가상 프로젝트 |
+| `build-vsix.ps1` | 설치 파일 만들기 |
+| `CLAUDE.md` | Claude Code로 이어서 작업할 때 읽는 안내 |
+
+## 아직 없는 기능
+
+라이브러리(`.Library`) 태스크 보기, 태스크의 변수 목록 표시, 코드 검색, 실행 기록 보기, 흐름도의 캡처 이미지, 코드 수정

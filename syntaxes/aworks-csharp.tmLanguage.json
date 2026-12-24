@@ -1,0 +1,9 @@
+{
+	"name": "A.Works C#",
+	"scopeName": "source.aworks-csharp",
+	"patterns": [
+		{
+			"include": "source.cs"
+		}
+	]
+}

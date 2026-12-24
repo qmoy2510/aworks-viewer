@@ -1,0 +1,6 @@
+# 설치 파일은 build-vsix.ps1로 다시 만든다.
+*.vsix
+
+# PC마다 다른 Claude Code 설정
+.claude/settings.local.json
+CLAUDE.local.md
