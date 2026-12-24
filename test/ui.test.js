@@ -166,7 +166,7 @@ async function testStyle(style, port, root, folder) {
 		};
 		const readScreen = (selector) => main.run(`[...document.querySelectorAll(${JSON.stringify(selector)})].map((item) => item.innerText.replace(/\\s+/g, ' ')).join(' | ')`);
 		const addProject = async (name) => {
-			await click(await main.run(`(() => { const box = document.querySelector('.sidebar [aria-label^="새 프로젝트 만들기"]').getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })()`));
+			await click(await main.run(`(() => { const box = document.querySelector('.sidebar [aria-label^="새 프로젝트(프로세스) 생성"]').getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })()`));
 			await main.send('Input.insertText', { text: name });
 			await sleep(300);
 			await pressEnter();

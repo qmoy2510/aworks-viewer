@@ -32,7 +32,7 @@ cursor --install-extension "$env:TEMP\aworks-viewer.vsix"
 | 프로젝트 열기 | `File` → `Open Folder`로 A.Works 프로젝트 폴더를 연다. A.Works 목록이 바로 열린다 |
 | 목록 다시 보기 | `Ctrl` + `Shift` + `P` → `A.Works`를 적고 `Focus on 프로젝트 View`를 고른다 |
 | A.Works 아이콘 찾기 | 커서는 아이콘 줄이 왼쪽 세로 막대가 아니라 옆 창에 가로로 있다. 아이콘이 많아 보이지 않으면 위의 방법으로 연다 |
-| 새 프로젝트 만들기 | 목록 위의 `+` 버튼. 또는 `Ctrl` + `Shift` + `P` → `A.Works: 새 프로젝트 만들기` |
+| 새 프로젝트 만들기 | 목록 위의 `+` 버튼. 또는 `Ctrl` + `Shift` + `P` → `A.Works: 새 프로젝트(프로세스) 생성` |
 | 흐름도 모양 바꾸기 | `Ctrl` + `Shift` + `P` → `Open Settings (UI)` → `aworks`를 찾아 `Flow Style`에서 고른다 |
 
 아이콘 줄을 VS Code처럼 세로로 두려면 같은 설정 화면에서 `workbench.activityBar.orientation`을 `vertical`로 바꾸고 커서를 다시 켠다.
