@@ -138,11 +138,16 @@ const tests = {
 		assert.deepStrictEqual(sectionsOf('alone')[0].rows.map((row) => row.value), ['●●●●●●', 'str_PW']);
 	},
 	'속성 : 직접 적은 비밀번호는 가리고 변수 이름은 보여줌'() {
-		const valueOf = (attrs) => describeEvent(findEvent(parseAwx(SAMPLE.replace('<KeyInput ID="key-1"', `<KeyInput ID="key-1" ${attrs}`)).events, 'key-1')).sections[0].rows[0].value;
+		const valueOf = (attrs) => describeEvent(findEvent(parseAwx(SAMPLE.replace('<KeyInput ID="key-1"', () => `<KeyInput ID="key-1" ${attrs}`)).events, 'key-1')).sections[0].rows[0].value;
 		assert.strictEqual(valueOf('Input="&quot;abc&quot;" IsPassword="True"'), '●●●●●●');
 		assert.strictEqual(valueOf('Input="str_PW" IsPassword="True"'), 'str_PW');
 		assert.strictEqual(valueOf('Input="&quot;abc&quot;" IsPassword="false"'), '"abc"');
 		assert.strictEqual(valueOf('ReadPassword="&quot;abc&quot;"'), '●●●●●●');
+		for (const name of ['str_In_Pwd', 'str_Passwd', 'str_LoginPW2', 'str_PasswordOld', 'str_ClientSecretValue', '비밀번호']) {
+			assert.strictEqual(valueOf(`${name}="&quot;abc&quot;"`), '●●●●●●', name);
+			assert.strictEqual(valueOf(`${name}="str_Value"`), 'str_Value', name);
+		}
+		assert.strictEqual(valueOf('ReadPassword="$&quot;abc&quot;"'), '●●●●●●');
 	},
 	'안에 이벤트를 넣을 수 없는 Continue는 묶음으로 보지 않음'() {
 		const events = parseAwx(SAMPLE.replace('<MaxmizeWindow ID="alone"', '<Continue ID="alone" IsCollapsed="false"').replace('<Task ID="box"', '<HBrowserScope ID="box"')).events;
@@ -154,6 +159,25 @@ const tests = {
 		const awx = parseAwx(SAMPLE.replace('TitleName="시험 결과"', 'Condition="a &gt; 1"').replace('TitleName="(웹) 시험 코드"', ''));
 		assert.strictEqual(findEvent(awx.events, 'if-1').caption, 'a > 1');
 		assert.strictEqual(findEvent(awx.events, 'code-1').caption, 'if (a < 1 && b > 2)');
+	},
+	'메모(Comment)는 제목을 보여주고, 연결 안 됨으로 보지 않음'() {
+		const noteOf = (attrs) => findEvent(parseAwx(SAMPLE.replace('<MaxmizeWindow ID="alone"', `<Comment ID="alone" ${attrs}`)).events, 'alone');
+		const note = noteOf('Name="확인할 것" Description="첫 줄&#xD;&#xA;둘째 줄"');
+		assert.deepStrictEqual([note.type, note.title, note.caption, note.linked, note.follows], ['Comment', '확인할 것', '확인할 것', true, false]);
+		assert.strictEqual(noteOf('Name="" Description="첫 줄&#xD;&#xA;둘째 줄"').caption, '첫 줄');
+	},
+	'번호가 겹친 이벤트도 빠지지 않고, 각각의 내용을 찾음'() {
+		const awx = parseAwx(SAMPLE.replace('<MaxmizeWindow ID="alone" Y="50" />', '<CodeExpression ID="same" Y="50" CodeExpression="1" /><CodeExpression ID="same" Y="51" CodeExpression="2" />').replace('ID="key-1" Y="10"', 'ID="same" Y="10"'));
+		const ids = [...renderFlow(awx).matchAll(/data-id="([^"]*)"/g)].map((match) => match[1]);
+		assert.strictEqual(ids.length, 10);
+		assert.strictEqual(new Set(ids).size, 10);
+		const same = ids.filter((id) => id.startsWith('same')).map((id) => findEvent(awx.events, id));
+		assert.deepStrictEqual(same.map((event) => event.code).sort(), ['1', '2', undefined]);
+	},
+	'빈칸뿐인 제목은 없는 것으로 보고, True와 true를 같게 봄'() {
+		const awx = parseAwx(SAMPLE.replace('<MaxmizeWindow ID="alone"', '<MaxmizeWindow ID="alone" TitleName="  "').replace('<TryCatch ID="try-1"', '<TryCatch ID="try-1" IsCollapsed="True"'));
+		assert.strictEqual(findEvent(awx.events, 'alone').title, 'Maximize Window');
+		assert.strictEqual(findEvent(awx.events, 'try-1').collapsed, true);
 	},
 	'잘못된 파일은 줄 번호와 함께 알림'() {
 		assert.throws(() => parseXml('<a>\n<b>\n</a>'), /3번째 줄.*짝이 맞지/);
@@ -216,6 +240,15 @@ const tests = {
 			assert.deepStrictEqual(files.map((f) => f.name), ['시험', 'T_A', 'T_B']);
 			assert.strictEqual(readAwx(files[1].file).events.length, 5);
 			assert.throws(() => readAwx(files[2].file), /파일이 없습니다/);
+
+			fs.writeFileSync(path.join(folder, 'process.json'), JSON.stringify({ name: '시험', fileList: ['시험.awx', 'T_A\\T_A.awx', 't_a\\t_a.awx'] }));
+			assert.deepStrictEqual(listAwxFiles(folder).map((f) => f.name), ['시험', 'T_A'], '같은 파일은 한 번만 나와야 함');
+			fs.writeFileSync(path.join(folder, 'process.json'), '');
+			assert.throws(() => listAwxFiles(folder), /process\.json을 읽을 수 없습니다/);
+
+			fs.mkdirSync(path.join(root, '모음'));
+			fs.symlinkSync(folder, path.join(root, '모음', '이은 폴더'), 'junction');
+			assert.deepStrictEqual(listProjects(path.join(root, '모음')).map((p) => p.name), ['이은 폴더']);
 		} finally {
 			fs.rmSync(root, { recursive: true, force: true });
 		}

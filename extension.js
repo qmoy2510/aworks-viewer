@@ -67,8 +67,8 @@ function createAwxRow(project, awx) {
 }
 
 function createEventRows(parentID, events, source) {
-	return events.map((event, index) => {
-		const id = `${parentID}/${index}:${event.id}`;
+	return events.map((event) => {
+		const id = `${parentID}/${event.id}`;
 		const notes = [event.type, event.linked ? '' : '연결 안 됨', event.disabled ? '사용 안 함' : ''].filter(Boolean);
 		return createRow(id, event.title, EVENT_ICONS[event.type] ?? 'circle-small', {
 			description: notes.join(' · '),
@@ -115,6 +115,8 @@ function readCode(uri) {
 // 흐름도 화면을 관리한다. 태스크마다 탭을 하나씩 열고, 이미 열려 있으면 그 탭으로 옮긴다.
 function createFlowPanels(extensionUri) {
 	const panels = new Map();
+	// 같은 파일이라도 드라이브 글자가 C:와 c:로 다르게 올 수 있어 소문자로 맞춘다.
+	const keyOf = (awx) => awx.file.toLowerCase();
 	const media = vscode.Uri.joinPath(extensionUri, 'media');
 
 	const draw = (panel, awx) => {
@@ -143,7 +145,7 @@ function createFlowPanels(extensionUri) {
 	};
 
 	const open = (source) => {
-		const opened = panels.get(source.awx.file);
+		const opened = panels.get(keyOf(source.awx));
 		if (opened) {
 			opened.panel.reveal();
 			return;
@@ -151,9 +153,16 @@ function createFlowPanels(extensionUri) {
 		const panel = vscode.window.createWebviewPanel('aworksViewer.flow', source.awx.name, vscode.ViewColumn.One, {
 			enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [media]
 		});
-		panels.set(source.awx.file, { panel, awx: source.awx });
-		panel.onDidDispose(() => panels.delete(source.awx.file));
-		panel.webview.onDidReceiveMessage((message) => onMessage(source, message, panel));
+		panels.set(keyOf(source.awx), { panel, awx: source.awx });
+		panel.onDidDispose(() => panels.delete(keyOf(source.awx)));
+		panel.webview.onDidReceiveMessage((message) => {
+			try {
+				return onMessage(source, message, panel);
+			} catch (error) {
+				// 속성을 못 읽은 것은 흐름도 화면에 이미 나오므로, 더블클릭했을 때만 알린다.
+				return message.type === 'select' ? undefined : vscode.window.showErrorMessage(`열 수 없습니다. ${error.message}`);
+			}
+		});
 		draw(panel, source.awx);
 	};
 

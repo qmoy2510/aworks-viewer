@@ -22,7 +22,7 @@ function toLabel(name) {
 
 // 따옴표로 직접 적은 비밀번호는 가린다. 변수 이름은 그대로 보여준다.
 function hideSecret(name, value, isPassword) {
-	return (isPassword || /password|pw$|secret$/i.test(name)) && /^\s*@?"[^"]/.test(value) ? '●●●●●●' : value;
+	return (isPassword || /passw(or)?d|pwd|pw\d*$|secret|비밀번호|암호/i.test(name)) && /^\s*[$@]*"[^"]/.test(value) ? '●●●●●●' : value;
 }
 
 function toValue(name, value) {

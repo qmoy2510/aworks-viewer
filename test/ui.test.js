@@ -51,7 +51,7 @@ async function attach(target) {
 }
 
 // 파일이 바뀌면 새로 고침을 누르지 않아도 목록, 흐름도, 속성, 코드가 바뀌는지 본다. 파일을 고치므로 가상 프로젝트로만 한다.
-async function testAutoRefresh(folder, { flow, main, click, pointOf, properties }) {
+async function testAutoRefresh(folder, { flow, main, click, doubleClick, pointOf, properties, readScreen }) {
 	const awx = path.join(folder, '시험 프로젝트.awx');
 	const edit = (before, after) => {
 		const text = fs.readFileSync(awx, 'utf8');
@@ -88,6 +88,14 @@ async function testAutoRefresh(folder, { flow, main, click, pointOf, properties 
 	info.fileList.push('Task_Sample_New\\Task_Sample_New.awx');
 	fs.writeFileSync(path.join(folder, 'process.json'), JSON.stringify(info));
 	await until(has(() => main.run(`document.querySelector('.sidebar .monaco-list').innerText`), 'Task_Sample_New'), '목록에 추가된 태스크');
+
+	// 앞에서 접은 묶음 안에 태스크가 있으므로 먼저 펼친다.
+	await click(await pointOf('.group > summary > .fold'));
+	fs.writeFileSync(path.join(folder, 'process.json'), '');
+	await doubleClick(await pointOf('[data-task]'));
+	await until(has(() => readScreen('.notification-toast'), 'process.json을 읽을 수 없습니다'), '태스크를 열 수 없다는 알림');
+	fs.writeFileSync(path.join(folder, 'process.json'), JSON.stringify(info));
+	await until(has(() => main.run(`document.querySelector('.sidebar .monaco-list').innerText`), 'Task_Sample_New'), '되돌아온 목록');
 }
 
 async function testStyle(style, port, root, realFolder) {
@@ -116,6 +124,7 @@ async function testStyle(style, port, root, realFolder) {
 		}
 	};
 
+	let shot;
 	try {
 		const main = await attach(await until(async () => (await getJson('json'))?.find((item) => item.type === 'page' && item.url.includes('workbench')), 'VS Code 창'));
 		await main.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 1, mobile: false });
@@ -127,7 +136,7 @@ async function testStyle(style, port, root, realFolder) {
 		const click = async (point) => { await press(point); await sleep(900); };
 		const doubleClick = async (point) => { await press(point); await sleep(100); await press(point, 2); await sleep(1200); };
 		const tabs = () => main.run(`[...document.querySelectorAll('.tab')].map((tab) => tab.innerText.trim())`);
-		const shot = async (name) => {
+		shot = async (name) => {
 			const { data } = await main.send('Page.captureScreenshot', { format: 'png' });
 			fs.writeFileSync(path.join(root, `${style}-${name}.png`), Buffer.from(data, 'base64'));
 		};
@@ -176,7 +185,8 @@ async function testStyle(style, port, root, realFolder) {
 
 		const before = await tabs();
 		await click(await pointOf('.node'));
-		assert.match(await properties(), /속성/, '한 번 클릭하면 속성이 나와야 함');
+		// VS Code를 막 켠 뒤에는 1초 넘게 걸릴 때가 있어, 정해진 시간만 기다리지 않고 나올 때까지 본다.
+		assert.match(await until(properties, '한 번 클릭하면 나오는 속성'), /속성/);
 		assert.deepStrictEqual(await tabs(), before, '한 번 클릭으로 탭이 열리면 안 됨');
 		await shot('속성');
 
@@ -200,8 +210,9 @@ async function testStyle(style, port, root, realFolder) {
 		assert.strictEqual((await tabs()).length, before.length + 1, '코드를 더블클릭하면 탭이 하나 열려야 함');
 		await shot('코드');
 
+		const readScreen = (selector) => main.run(`[...document.querySelectorAll(${JSON.stringify(selector)})].map((item) => item.innerText.replace(/\\s+/g, ' ')).join(' | ')`);
 		if (!realFolder) {
-			await testAutoRefresh(folder, { flow, main, click, pointOf, properties });
+			await testAutoRefresh(folder, { flow, main, click, doubleClick, pointOf, properties, readScreen });
 			await shot('자동 반영');
 		}
 
@@ -210,7 +221,6 @@ async function testStyle(style, port, root, realFolder) {
 				await main.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
 			}
 		};
-		const readScreen = (selector) => main.run(`[...document.querySelectorAll(${JSON.stringify(selector)})].map((item) => item.innerText.replace(/\\s+/g, ' ')).join(' | ')`);
 		const addProject = async (name) => {
 			await click(await main.run(`(() => { const box = document.querySelector('.sidebar [aria-label^="새 프로젝트(프로세스) 생성"]').getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })()`));
 			await main.send('Input.insertText', { text: name });
@@ -224,8 +234,11 @@ async function testStyle(style, port, root, realFolder) {
 		await addProject('새 시험');
 		await until(() => fs.existsSync(path.join(studioFolder, '새 시험', 'process.json')), '새 프로젝트 파일');
 		await until(async () => (await tabs()).includes('새 시험'), '새 프로젝트의 흐름도');
-		const notice = await until(() => readScreen('.notification-toast'), '알림');
-		assert.ok(notice.includes('프로젝트를 만들었습니다') && notice.includes('새 창에서 열기'), notice);
+		const notice = await until(async () => {
+			const text = await readScreen('.notification-toast');
+			return text.includes('프로젝트를 만들었습니다') && text;
+		}, '새 프로젝트 알림');
+		assert.ok(notice.includes('새 창에서 열기'), notice);
 		await sleep(800);
 		await shot('새 프로젝트');
 		await addProject('새 시험');
@@ -235,6 +248,7 @@ async function testStyle(style, port, root, realFolder) {
 		return true;
 	} catch (error) {
 		console.log(`실패 : ${style}\n${error.stack}`);
+		await shot?.('실패');
 		return false;
 	} finally {
 		const version = await getJson('json/version');

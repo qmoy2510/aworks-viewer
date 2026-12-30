@@ -135,7 +135,7 @@ function readGroups(eventNode, links) {
 		if (container) {
 			const events = readEvents(container, links);
 			if (events.length > 0) {
-				groups.push({ label: GROUP_LABELS[child.name] ?? child.name, collapsed: container.attrs.IsCollapsed === 'true', events });
+				groups.push({ label: GROUP_LABELS[child.name] ?? child.name, collapsed: isTrue(container.attrs.IsCollapsed), events });
 			}
 		} else {
 			groups.push(...readGroups(child, links));
@@ -145,8 +145,8 @@ function readGroups(eventNode, links) {
 }
 
 // 제목이 없는 이벤트는 조건, 코드, 로그 문구처럼 알아볼 수 있는 값의 첫 줄을 보여준다.
-function readCaption(attrs, condition) {
-	const text = [attrs.TitleName, attrs.FileName, condition, attrs.CodeExpression, attrs.Message, attrs.TaskName, attrs.LibraryTaskName].find((value) => value?.trim());
+function readCaption(title, attrs, condition) {
+	const text = [title, attrs.FileName, condition, attrs.CodeExpression, attrs.Message, attrs.TaskName, attrs.LibraryTaskName].find((value) => value?.trim());
 	return (text ?? '').trim().split('\n')[0].trim().replace(/\.awx$/i, '');
 }
 
@@ -157,26 +157,40 @@ function readParameters(node) {
 	}));
 }
 
+function isTrue(value) {
+	return (value ?? '').toLowerCase() === 'true';
+}
+
+// 번호가 겹친 이벤트도 따로 열 수 있게, 두 번째부터는 뒤에 순서를 붙인다.
+function toUniqueID(id, used) {
+	const count = (used.get(id) ?? 0) + 1;
+	used.set(id, count);
+	return count === 1 ? id : `${id} (${count})`;
+}
+
 function toEvent(node, links, previousID) {
 	const type = toTypeLabel(node.name);
+	// 메모(Comment)는 제목이 Name에 적혀 있고, 원래 선으로 잇지 않는다.
+	const isNote = node.name === 'Comment';
+	const titleName = (isNote ? node.attrs.Name || node.attrs.Description : node.attrs.TitleName)?.trim();
 	const fileName = (node.attrs.FileName ?? '').replace(/\.awx$/i, '');
 	const { Initializer: initializer, Condition: condition = '', Iterator: iterator } = node.attrs;
 	const fullCondition = node.name === 'For' ? [initializer, condition, iterator].join('; ') : condition;
 	const groups = readGroups(node, links);
 	return {
-		id: node.attrs.ID,
+		id: toUniqueID(node.attrs.ID, links.used),
 		index: node.attrs.Index ?? '',
 		type,
-		title: node.attrs.TitleName || fileName || type,
-		caption: readCaption(node.attrs, fullCondition),
+		title: titleName || fileName || type,
+		caption: readCaption(titleName, node.attrs, fullCondition),
 		description: node.attrs.Description ?? '',
 		condition: fullCondition,
 		callName: fileName || (node.attrs.TaskName ?? '').replace(/\.awx$/i, ''),
 		isGroup: node.children.some(findContainer),
-		collapsed: node.attrs.IsCollapsed === 'true',
+		collapsed: isTrue(node.attrs.IsCollapsed),
 		follows: (links.next.get(previousID) ?? []).includes(node.attrs.ID),
-		disabled: (node.attrs.IsDisable ?? '').toLowerCase() === 'true',
-		linked: links.targets.has(node.attrs.ID),
+		disabled: isTrue(node.attrs.IsDisable),
+		linked: isNote || links.targets.has(node.attrs.ID),
 		code: node.name === 'CodeExpression' ? node.attrs.CodeExpression ?? '' : undefined,
 		attrs: node.attrs,
 		fields: node.children.filter((child) => child.children.length === 0 && child.text.trim()).map((child) => ({ name: child.name, value: child.text.trim() })),
@@ -207,6 +221,8 @@ function readEvents(container, links) {
 	follow(startID);
 	byPosition.filter((node) => groupStart.includes(node.attrs.ID)).forEach((node) => follow(node.attrs.ID));
 	byPosition.forEach((node) => follow(node.attrs.ID));
+	// 번호가 겹치면 위에서 하나만 찾으므로, 나머지도 빠지지 않게 붙인다.
+	byPosition.forEach((node) => ordered.add(node));
 
 	return [...ordered].map((node, index, all) => [node, all[index - 1]?.attrs.ID ?? 'GroupStart'])
 		.filter(([node]) => node.name !== 'StartBlock')
@@ -221,7 +237,7 @@ function parseAwx(source) {
 		throw new Error('A.Works 태스크 파일이 아닙니다. (List 요소 없음)');
 	}
 
-	const links = { next: new Map(), targets: new Set(), parameters: readParameters(childOf(root, 'InputOutputVariables')) };
+	const links = { next: new Map(), targets: new Set(), used: new Map(), parameters: readParameters(childOf(root, 'InputOutputVariables')) };
 	for (const link of childOf(root, 'Links')?.children ?? []) {
 		const { Source: source, Target: target } = link.attrs;
 		links.next.set(source, [...(links.next.get(source) ?? []), target]);
